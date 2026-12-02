@@ -17,6 +17,12 @@ export interface VerifiedEvent<T = unknown> {
   payload: T;
   /** Which signature scheme matched. */
   scheme: string;
+  /**
+   * Paystack only: the key id (`whk_…`) of the `v1` entry that matched, when
+   * the header names one. Log it during secret rotation to see when the old
+   * secret has stopped signing.
+   */
+  keyId?: string;
 }
 
 export type VerifyFailureReason =

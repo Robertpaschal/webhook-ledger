@@ -1,6 +1,6 @@
 {
   "name": "webhook-ledger",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Verified, idempotent Paystack, Flutterwave and Stripe webhooks with a Postgres ledger and a reconciliation CLI.",
   "type": "module",
   "license": "MIT",

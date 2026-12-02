@@ -68,6 +68,7 @@ export function verifyPaystack(input: VerifyInput, options: PaystackVerifyOption
   const timestamped = getHeader(input.headers, "paystack-signature");
   const legacy = getHeader(input.headers, "x-paystack-signature");
   let scheme: string | undefined;
+  let keyId: string | undefined;
 
   if (timestamped !== undefined && signingSecrets.length > 0) {
     const parts = parseKeyValueHeader(timestamped);
@@ -88,8 +89,15 @@ export function verifyPaystack(input: VerifyInput, options: PaystackVerifyOption
       // v1=<key id>:<hex>. Accept a bare hex too, in case no key id is sent.
       const colon = entry.lastIndexOf(":");
       const hex = (colon >= 0 ? entry.slice(colon + 1) : entry).toLowerCase();
+      let entryMatched = false;
+      // Compare against every secret, without stopping early, so timing does
+      // not reveal which secret or entry matched.
       for (const exp of expected) {
-        if (safeEqual(hex, exp)) matched = true;
+        if (safeEqual(hex, exp)) entryMatched = true;
+      }
+      if (entryMatched && !matched) {
+        matched = true;
+        if (colon > 0) keyId = entry.slice(0, colon);
       }
     }
     if (!matched) return fail(PROVIDER, "signature_mismatch", "No v1 entry in Paystack-Signature matched.");
@@ -109,5 +117,13 @@ export function verifyPaystack(input: VerifyInput, options: PaystackVerifyOption
   const payload = asRecord(parsed.value);
   const eventKey = (options.eventKey ?? defaultPaystackEventKey)(payload);
   if (!eventKey) return fail(PROVIDER, "invalid_json", "Could not derive an event key from the payload.");
-  return { ok: true, provider: PROVIDER, eventKey, eventType: str(payload.event) ?? "unknown", payload, scheme };
+  return {
+    ok: true,
+    provider: PROVIDER,
+    eventKey,
+    eventType: str(payload.event) ?? "unknown",
+    payload,
+    scheme,
+    ...(keyId ? { keyId } : {}),
+  };
 }

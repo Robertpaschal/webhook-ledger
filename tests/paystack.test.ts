@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { verifyPaystack } from "../src/index.js";
 import { paystackChargeSuccess as body, paystackTransferSuccess } from "./fixtures/payloads.js";
@@ -30,6 +31,25 @@ describe("Paystack-Signature (timestamped, whsec_)", () => {
     const header = `t=${NOW},${oldSig},${newSig}`;
     expect(verifyPaystack({ rawBody: body, headers: { "paystack-signature": header }, now: NOW }, { signingSecret: WHSEC_NEXT }).ok).toBe(true);
     expect(verifyPaystack({ rawBody: body, headers: { "paystack-signature": header }, now: NOW }, { signingSecret: [WHSEC] }).ok).toBe(true);
+  });
+
+  it("reports the key id of the v1 entry that matched", () => {
+    const oldSig = signPaystackV2(body, WHSEC, NOW, "whk_old").split(",")[1];
+    const newSig = signPaystackV2(body, WHSEC_NEXT, NOW, "whk_new").split(",")[1];
+    const header = `t=${NOW},${oldSig},${newSig}`;
+    const onlyNew = verifyPaystack({ rawBody: body, headers: { "paystack-signature": header }, now: NOW }, { signingSecret: WHSEC_NEXT });
+    expect(onlyNew).toMatchObject({ ok: true, keyId: "whk_new" });
+    const onlyOld = verifyPaystack({ rawBody: body, headers: { "paystack-signature": header }, now: NOW }, { signingSecret: WHSEC });
+    expect(onlyOld).toMatchObject({ ok: true, keyId: "whk_old" });
+    const bare = createHmac("sha512", WHSEC).update(`${NOW}.${body}`).digest("hex");
+    const noKey = verifyPaystack({ rawBody: body, headers: { "paystack-signature": `t=${NOW},v1=${bare}` }, now: NOW }, { signingSecret: WHSEC });
+    expect(noKey.ok).toBe(true);
+    expect(noKey.ok && noKey.keyId).toBeFalsy();
+  });
+
+  it("ignores fields it does not recognise", () => {
+    const header = `${signPaystackV2(body, WHSEC)},v2=whk_future:abc,x=1`;
+    expect(verifyPaystack({ rawBody: body, headers: { "paystack-signature": header }, now: NOW }, { signingSecret: WHSEC }).ok).toBe(true);
   });
 
   it("rejects a tampered body", () => {
