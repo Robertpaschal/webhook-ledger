@@ -1,11 +1,16 @@
 name: Release
 
-# Pushing a v* tag builds, tests and packs the package, then publishes a GitHub
+# When main carries a package.json version with no matching v<version> release,
+# this builds, tests and packs the package, then creates the tag and a GitHub
 # release with the tarball attached and the matching CHANGELOG section as notes.
+# Bumping the version in package.json (with a CHANGELOG section) is the release;
+# an existing release for that version makes the run a no-op.
 # npm publishing stays manual (it needs the maintainer's npm login).
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: [package.json, .github/workflows/release.yml]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -29,22 +34,38 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - name: Tag matches package.json version
+      - name: Version and release check
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           version="$(node -p "require('./package.json').version")"
-          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
-            echo "Tag ${GITHUB_REF_NAME} does not match package.json version ${version}" >&2
-            exit 1
+          echo "tag=v${version}" >> "$GITHUB_OUTPUT"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          if gh release view "v${version}" >/dev/null 2>&1; then
+            echo "Release v${version} already exists; nothing to do."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm test
-      - run: npm run build
-      - run: npm pack
+      - if: steps.version.outputs.exists == 'false'
+        run: npm ci
+      - if: steps.version.outputs.exists == 'false'
+        run: npm run typecheck
+      - if: steps.version.outputs.exists == 'false'
+        run: npm run lint
+      - if: steps.version.outputs.exists == 'false'
+        run: npm test
+      - if: steps.version.outputs.exists == 'false'
+        run: npm run build
+      - if: steps.version.outputs.exists == 'false'
+        run: npm pack
       - name: Release notes from CHANGELOG
+        if: steps.version.outputs.exists == 'false'
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="${TAG#v}"
           awk -v v="$version" '
             $0 ~ "^## " v "( |$)" { on = 1; next }
             on && /^## / { exit }
@@ -56,12 +77,14 @@ jobs:
             echo "Install from this release (until the package is on npm):"
             echo
             echo '```bash'
-            echo "npm install https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/webhook-ledger-${version}.tgz pg"
+            echo "npm install https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/webhook-ledger-${version}.tgz pg"
             echo '```'
           } >> notes.md
-      - name: Create GitHub release
+      - name: Create tag and GitHub release
+        if: steps.version.outputs.exists == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" "webhook-ledger-${GITHUB_REF_NAME#v}.tgz" \
-            --title "${GITHUB_REF_NAME}" --notes-file notes.md --verify-tag
+          gh release create "${TAG}" "webhook-ledger-${TAG#v}.tgz" \
+            --title "${TAG}" --notes-file notes.md --target "${GITHUB_SHA}"
