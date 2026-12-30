@@ -205,3 +205,5 @@ Database suites skip locally without `POSTGRES_URL`. In CI (`CI` set) a missing 
 ## Licence
 
 MIT © Odinaka Robert Nnamani
+
+Made by Robert Nnamani, [heypascal.me](https://heypascal.me)
