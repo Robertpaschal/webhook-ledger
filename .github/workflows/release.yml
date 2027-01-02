@@ -74,7 +74,7 @@ jobs:
           if [ ! -s notes.md ]; then echo "No CHANGELOG section for ${version}" >&2; exit 1; fi
           {
             echo
-            echo "Install from this release (until the package is on npm):"
+            echo "Install from this release's tarball (the package is also on npm as webhook-ledger):"
             echo
             echo '```bash'
             echo "npm install https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/webhook-ledger-${version}.tgz pg"

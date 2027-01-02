@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 (2027-01-02)
+
+- README: the package is on npm, so the "Not on npm yet" note and the GitHub tarball install are gone. No code changes.
+
 ## 0.2.0 (2026-12-02)
 
 - Paystack: the result carries `keyId`, the `whk_…` key id of the `v1` entry that matched, so rotation can be watched in logs. Unknown header fields are explicitly tested as ignored, as Paystack's docs require.

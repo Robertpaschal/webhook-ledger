@@ -10,12 +10,6 @@ Docs: https://robertpaschal.github.io/webhook-ledger/
 npm install webhook-ledger pg
 ```
 
-> **Not on npm yet.** Until the first npm release, install the packed tarball attached to the [latest GitHub release](https://github.com/Robertpaschal/webhook-ledger/releases/latest):
->
-> ```bash
-> npm install https://github.com/Robertpaschal/webhook-ledger/releases/download/v0.2.0/webhook-ledger-0.2.0.tgz pg
-> ```
-
 ## Why
 
 Payment webhooks fail in three boring ways:
